@@ -8,32 +8,64 @@ iframe{border:0;width:100%;height:100%;display:block;background:#1c1e22}
 iframe[hidden]{display:none!important}
 #loading{position:absolute;inset:0;z-index:5;background:#1c1e22;display:grid;place-items:center;font:14px "Microsoft YaHei UI",sans-serif;color:#aeb7c5}
 #loading[hidden]{display:none!important}
-.loading-card{display:flex;align-items:center;gap:12px}.spinner{width:19px;height:19px;border:2px solid #4b5360;border-top-color:#91b8ff;border-radius:50%;animation:spin .7s linear infinite}
+.loading-box{display:flex;flex-direction:column;align-items:center;gap:12px;min-width:220px}
+.loading-card{display:flex;align-items:center;gap:12px}
+.spinner{width:19px;height:19px;border:2px solid #4b5360;border-top-color:#91b8ff;border-radius:50%;animation:spin .7s linear infinite}
+.progress-track{width:100%;height:3px;border-radius:99px;background:#2d323b;overflow:hidden}
+.progress-fill{width:0%;height:100%;background:#91b8ff;transition:width .18s ease}
 @keyframes spin{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.spinner{animation:none;border-color:#91b8ff}}
-</style></head><body><main id="stage"><div id="loading"><span class="loading-card"><i class="spinner"></i>正在加载样本…</span></div></main>
-
-
+@media(prefers-reduced-motion:reduce){.spinner{animation:none;border-color:#91b8ff}.progress-fill{transition:none}}
+</style></head><body><main id="stage"><div id="loading"><div class="loading-box"><span class="loading-card"><i class="spinner"></i><span id="loadingText">正在加载样本 01…</span></span><div class="progress-track"><div id="progressFill" class="progress-fill"></div></div></div></div></main>
 <script>
-const stage=document.getElementById("stage"),loading=document.getElementById("loading");
-const frames=[null,null],ready=[false,false];let current=-1;
+const stage=document.getElementById("stage"),loading=document.getElementById("loading"),loadingText=document.getElementById("loadingText"),progressFill=document.getElementById("progressFill");
+const frames=[null,null],ready=[false,false],progress=[{loaded:0,total:10},{loaded:0,total:10}];
+const prefetchAssets=["assets/c4724a11b8e196637f07c293.webp", "assets/3b2f8a30baeb388ccdb4b611.webp", "assets/4c308ce561632fd619e1daa3.webp", "assets/50b3563e851b4021ed29905c.webp", "assets/55c16c83c0ee4d4c981a1925.webp", "assets/f8b5c8ca9468e5469e468ab7.webp", "assets/6a42007aca904ff21bfb89af.webp", "assets/f6ea5e04360bea8bede6c34f.webp", "assets/429ad568c1e3e99690db85e4.webp", "assets/5819106d9731f879df262be6.webp"];
+let current=-1,prefetched=false;
+function updateLoadingUI(i){
+  const p=progress[i];
+  const pct=p.total?Math.round((p.loaded/p.total)*100):0;
+  loadingText.textContent=p.loaded>0?`正在加载样本 0${i+1}… ${p.loaded}/${p.total}`:`正在加载样本 0${i+1}…`;
+  progressFill.style.width=pct+"%";
+}
+function startPrefetch(){
+  if(prefetched||frames[1])return;
+  prefetched=true;
+  const link=document.createElement("link");link.rel="prefetch";link.href="scene-02.html";document.head.append(link);
+  let idx=0;
+  function next(){
+    if(frames[1]||idx>=prefetchAssets.length)return;
+    const url=prefetchAssets[idx++];
+    const img=new Image();img.decoding="async";
+    img.onload=next;img.onerror=next;
+    img.src=url;
+  }
+  next();next();
+}
 function showCase(i){
- if(!Number.isInteger(i)||i<0||i>=frames.length||current===i)return;
- current=i;
- if(!frames[i]){
-   const frame=document.createElement("iframe");frame.title=i===0?"样本01 落地灯客厅":"样本02 皮沙发客厅";
-   // Each sample stays alive after its first visit, so user edits are preserved.
-   frames[i]=frame;stage.append(frame);
-   frame.src="scene-"+String(i+1).padStart(2,"0")+".html";
- }
- for(let j=0;j<frames.length;j++)if(frames[j])frames[j].hidden=j!==i;
- loading.hidden=ready[i];
+  if(!Number.isInteger(i)||i<0||i>=frames.length||current===i)return;
+  current=i;
+  if(!frames[i]){
+    const frame=document.createElement("iframe");frame.title=i===0?"样本01 落地灯客厅":"样本02 皮沙发客厅";
+    frames[i]=frame;stage.append(frame);
+    frame.src="scene-"+String(i+1).padStart(2,"0")+".html";
+  }
+  for(let j=0;j<frames.length;j++)if(frames[j])frames[j].hidden=j!==i;
+  if(!ready[i])updateLoadingUI(i);
+  loading.hidden=ready[i];
 }
 window.addEventListener("message",event=>{
- const i=frames.findIndex(frame=>frame&&frame.contentWindow===event.source);
- if(i<0||!event.data||typeof event.data!=="object")return;
- if(event.data.type==="lighting-sample-ready"){ready[i]=true;if(i===current)loading.hidden=true;}
- if(event.data.type==="lighting-sample-switch"&&i===current)showCase(event.data.index);
+  const i=frames.findIndex(frame=>frame&&frame.contentWindow===event.source);
+  if(i<0||!event.data||typeof event.data!=="object")return;
+  if(event.data.type==="lighting-sample-progress"){
+    progress[i]={loaded:event.data.loaded||0,total:event.data.total||10};
+    if(i===current&&!ready[i])updateLoadingUI(i);
+  }
+  if(event.data.type==="lighting-sample-ready"){
+    ready[i]=true;
+    if(i===current)loading.hidden=true;
+    if(i===0)setTimeout(startPrefetch,1200);
+  }
+  if(event.data.type==="lighting-sample-switch"&&i===current)showCase(event.data.index);
 });
 showCase(0);
 </script></body></html>

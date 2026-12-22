@@ -35,7 +35,7 @@ aside{height:100%;display:flex;flex-direction:column;min-height:0;border-left:1p
 <header><div class="brand"><div class="brandmark"><svg class="icon"><use href="#bulb"/></svg></div><div class="heading"><h1>AI 质感增强 · 灯光编辑器</h1></div></div><nav class="sample-nav" aria-label="场景样本"><button class="sample-choice" data-case="0" aria-current="true" title="切换到样本 01 落地灯客厅"><img src="assets/f4cfe9e9f073cc0049393dd5.webp" alt=""><span><b>样本 01</b><small>落地灯客厅</small></span></button><button class="sample-choice" data-case="1" aria-current="false" title="切换到样本 02 皮沙发客厅"><img src="assets/6e74d1a44c13274568c7a1fa.webp" alt=""><span><b>样本 02</b><small>皮沙发客厅</small></span></button></nav><div class="head-actions"><button id="reset"><svg class="icon"><use href="#reset-icon"/></svg>恢复增强结果</button><button class="primary" id="save" disabled><svg class="icon"><use href="#download-icon"/></svg>导出图片</button></div></header>
 <main>
 <section class="viewer" aria-label="画面预览"><div class="viewer-top"><div class="viewer-label"><span class="viewer-title" id="viewTitle">当前增强效果</span><button id="replaceBefore" class="replace-before" hidden>更换原图</button></div><div class="viewer-tools"><button id="beforeCompare" aria-pressed="false" title="查看增强前渲染原图"><svg class="icon"><use href="#compare-icon"/></svg>增强前对比</button><button id="compare" aria-pressed="false"><svg class="icon"><use href="#compare-icon"/></svg>调整对比</button><button id="markers" aria-pressed="true"><svg class="icon"><use href="#eye-icon"/></svg>灯位</button><button id="quickAdd"><svg class="icon"><use href="#point-icon"/></svg>局部调光</button><input id="beforeFile" type="file" accept="image/*" hidden></div></div>
-<div class="stage"><div class="frame"><canvas id="room" width="1920" height="1080" aria-label="灯光编辑画布"></canvas><img id="beforeImage" class="before-image" src="assets/ce26dfebfc7ef9f778d38342.jpg" alt="增强前渲染原图" hidden><div id="overlay" class="overlay"></div><div class="hint" id="hint">点击画面添加调光点</div><p class="error" id="error"></p></div></div>
+<div class="stage"><div class="frame"><canvas id="room" width="1920" height="1080" aria-label="灯光编辑画布"></canvas><img id="beforeImage" class="before-image" data-before-src="assets/198d49d6dd170f28b8c28ccf.webp" alt="增强前渲染原图" hidden><div id="overlay" class="overlay"></div><div class="hint" id="hint">点击画面添加调光点</div><p class="error" id="error"></p></div></div>
 <div class="viewer-bottom"><strong id="gestureHint">点击灯位开关 · 上下拖动调节亮度</strong><span>1920 × 1080</span></div></section>
 <aside><div class="sidebar-title"><h2>灯光参数</h2><span class="small">100% 为当前增强</span></div><div class="tabs" role="tablist" aria-label="编辑类型"><button id="tab-natural" role="tab" aria-selected="false" aria-controls="panel-natural">自然光</button><button id="tab-lights" role="tab" aria-selected="true" aria-controls="panel-lights">室内灯</button><button id="tab-local" role="tab" aria-selected="false" aria-controls="panel-local">局部调光</button></div>
 <div class="scroll">
@@ -45,14 +45,14 @@ aside{height:100%;display:flex;flex-direction:column;min-height:0;border-left:1p
 </div><div class="footer-note">整体光照参考分层 · 实时混光验证<br>本地演示素材，非正式 FLUX.2 模型效果验收。</div></aside>
 </main>
 <script>
-const sources=["assets/57ab420464834a6b0b3d2a22.webp","assets/43861ed4fd6215d4001d8a04.webp","assets/9861edda8f2778af12714ba9.webp","assets/c7cb42a401e51bf33ca8d54e.webp","assets/36a7269f2bbe2e011c01c6e5.webp","assets/d80ef2004875bd6cc2ac7c4a.webp","assets/b7b356ac79cdb97540716015.webp","assets/704ed213c1f20ef3fdbf9f44.webp","assets/35145813049421ab76347026.webp","assets/bab4cb385d674affba46c753.webp"];
+const sources=["assets/9daedbec24c9780862538d4a.webp", "assets/05891c2fc0fd3fef4c12197c.webp", "assets/cf23278f559c3a73540b1640.webp", "assets/a9592b4f250b6f1fb6ca4ee3.webp", "assets/6dd235087b61bd96111c7ff7.webp", "assets/70cdfd2066a01042101787f9.webp", "assets/589fe0f9315ef9a759601153.webp", "assets/89791c8ae7b0e3ca3708fa6f.webp", "assets/35145813049421ab76347026.webp", "assets/bab4cb385d674affba46c753.webp"];
 const $=id=>document.getElementById(id),canvas=$("room"),overlay=$("overlay");
 const sun=$("sun"),sky=$("sky"),lights=[
 {name:"吊顶灯槽",x:.52,y:.142},{name:"左侧轨道灯",x:.055,y:.097},{name:"右侧轨道灯",x:.545,y:.097},
 {name:"竖向灯带",x:.586,y:.42},{name:"落地灯",x:.646,y:.58},{name:"阳台筒灯",x:.899,y:.083}
 ].map((l,i)=>({...l,i,level:100,last:100,temp:3000}));
 const gl=canvas.getContext("webgl2",{alpha:false,antialias:false,preserveDrawingBuffer:true});
-const points=[];let selectedPoint=-1,selectedLight=-1,adding=false,compare=false,beforeCompare=false,beforeURL=$("beforeImage").getAttribute("src")||"",showMarkers=true,pending=0,draw,mode="level",tab="lights";
+const points=[];let selectedPoint=-1,selectedLight=-1,adding=false,compare=false,beforeCompare=false,beforeURL=$("beforeImage").getAttribute("src")||$("beforeImage").dataset.beforeSrc||"",showMarkers=true,pending=0,draw,mode="level",tab="lights";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const svg=id=>`<svg class="icon" aria-hidden="true"><use href="#${id}"/></svg>`;
 function load(src){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(Error("素材加载失败"));i.src=src;});}
@@ -114,7 +114,7 @@ function selectTab(which){tab=which;for(const n of ["natural","lights","local"])
 for(const n of ["natural","lights","local"])$("tab-"+n).onclick=()=>selectTab(n);
 function setAdding(v){adding=v&&points.length<8;overlay.classList.toggle("adding",adding);$("hint").classList.toggle("visible",adding);$("add").setAttribute("aria-pressed",String(adding));$("quickAdd").setAttribute("aria-pressed",String(adding));}
 function request(){if(!pending)pending=requestAnimationFrame(render);}
-function setComparison(kind){compare=kind==="adjusted";beforeCompare=kind==="before"&&!!beforeURL;$("compare").setAttribute("aria-pressed",String(compare));$("beforeCompare").setAttribute("aria-pressed",String(beforeCompare));$("beforeImage").hidden=!beforeCompare;$("replaceBefore").hidden=!beforeCompare;setAdding(false);updatePointUI();request();}
+function setComparison(kind){compare=kind==="adjusted";beforeCompare=kind==="before"&&!!beforeURL;$("compare").setAttribute("aria-pressed",String(compare));$("beforeCompare").setAttribute("aria-pressed",String(beforeCompare));if(beforeCompare&&beforeURL&&$("beforeImage").getAttribute("src")!==beforeURL)$("beforeImage").src=beforeURL;$("beforeImage").hidden=!beforeCompare;$("replaceBefore").hidden=!beforeCompare;setAdding(false);updatePointUI();request();}
 function change(){if(compare||beforeCompare)setComparison("");request();}
 function toggle(l){if(l.level>0){l.last=l.level;l.level=0;}else l.level=l.last||100;change();}
 function selectLight(i,go=true){const wasPoint=selectedPoint>=0;selectedLight=i;selectedPoint=-1;if(go)selectTab("lights");if(wasPoint)updatePointUI();syncLights();request();}
@@ -180,7 +180,7 @@ $("markers").onclick=()=>{showMarkers=!showMarkers;$("markers").setAttribute("ar
 $("reset").onclick=()=>{sun.value=sky.value=100;for(const l of lights){l.level=l.last=100;l.temp=3000;}points.length=0;selectedPoint=selectedLight=-1;setComparison("");change();};
 $("save").onclick=()=>{const old=compare;if(old){compare=false;draw();}canvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="AI质感增强-灯光修复.png";a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);},"image/png");if(old){compare=true;draw();}};
 buildLightRows();buildPins();updatePointUI();
-Promise.all(sources.map(load)).then(images=>{draw=scene(images);render();$("save").disabled=false;window.__editorReady=true;}).catch(e=>{$("error").style.display="block";$("error").textContent=e.message;});
+let loadedCount=0;parent.postMessage({type:"lighting-sample-progress",loaded:0,total:sources.length},"*");Promise.all(sources.map(src=>load(src).then(img=>{loadedCount++;parent.postMessage({type:"lighting-sample-progress",loaded:loadedCount,total:sources.length},"*");return img;}))).then(images=>{draw=scene(images);render();$("save").disabled=false;window.__editorReady=true;if(beforeURL&&!$("beforeImage").getAttribute("src"))setTimeout(()=>{if(beforeURL&&!$("beforeImage").getAttribute("src"))$("beforeImage").src=beforeURL;},1200);}).catch(e=>{$("error").style.display="block";$("error").textContent=e.message;});
 </script>
 
 <script>

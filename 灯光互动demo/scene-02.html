@@ -45,14 +45,14 @@ aside{height:100%;display:flex;flex-direction:column;min-height:0;border-left:1p
 </div><div class="footer-note">整体光照参考分层 · 实时混光验证<br>本地演示素材，非正式 FLUX.2 模型效果验收。</div></aside>
 </main>
 <script>
-const sources=["assets/2c5f4cd17490f11c7057c8c5.webp","assets/4091ca12601ca6e0972b60d0.webp","assets/526fe466783df445b556768e.webp","assets/22183c8f1699d32f2d878780.webp","assets/42abe8299d0f4db1f2ac6cc0.webp","assets/f8de8104b11cae5f7cc5f1c1.webp","assets/974cb4eb2e46ca4f6dbcb345.webp","assets/203891927d6c6450ca1fb144.webp","assets/429ad568c1e3e99690db85e4.webp","assets/5819106d9731f879df262be6.webp"];
+const sources=["assets/c4724a11b8e196637f07c293.webp", "assets/3b2f8a30baeb388ccdb4b611.webp", "assets/4c308ce561632fd619e1daa3.webp", "assets/50b3563e851b4021ed29905c.webp", "assets/55c16c83c0ee4d4c981a1925.webp", "assets/f8b5c8ca9468e5469e468ab7.webp", "assets/6a42007aca904ff21bfb89af.webp", "assets/f6ea5e04360bea8bede6c34f.webp", "assets/429ad568c1e3e99690db85e4.webp", "assets/5819106d9731f879df262be6.webp"];
 const $=id=>document.getElementById(id),canvas=$("room"),overlay=$("overlay");
 const sun=$("sun"),sky=$("sky"),lights=[
 {name:"吊顶灯槽",x:.447,y:.164},{name:"顶部轨道灯",x:.574,y:.124},{name:"沙发背景灯带",x:.574,y:.499},
 {name:"洗衣区柜灯",x:.211,y:.419},{name:"右侧展示柜灯",x:.962,y:.279},{name:"阳台筒灯",x:.096,y:.140}
 ].map((l,i)=>({...l,i,level:100,last:100,temp:3000}));
 const gl=canvas.getContext("webgl2",{alpha:false,antialias:false,preserveDrawingBuffer:true});
-const points=[];let selectedPoint=-1,selectedLight=-1,adding=false,compare=false,beforeCompare=false,beforeURL=$("beforeImage").getAttribute("src")||"",showMarkers=true,pending=0,draw,mode="level",tab="lights";
+const points=[];let selectedPoint=-1,selectedLight=-1,adding=false,compare=false,beforeCompare=false,beforeURL=$("beforeImage").getAttribute("src")||$("beforeImage").dataset.beforeSrc||"",showMarkers=true,pending=0,draw,mode="level",tab="lights";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const svg=id=>`<svg class="icon" aria-hidden="true"><use href="#${id}"/></svg>`;
 function load(src){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(Error("素材加载失败"));i.src=src;});}
@@ -114,7 +114,7 @@ function selectTab(which){tab=which;for(const n of ["natural","lights","local"])
 for(const n of ["natural","lights","local"])$("tab-"+n).onclick=()=>selectTab(n);
 function setAdding(v){adding=v&&points.length<8;overlay.classList.toggle("adding",adding);$("hint").classList.toggle("visible",adding);$("add").setAttribute("aria-pressed",String(adding));$("quickAdd").setAttribute("aria-pressed",String(adding));}
 function request(){if(!pending)pending=requestAnimationFrame(render);}
-function setComparison(kind){compare=kind==="adjusted";beforeCompare=kind==="before"&&!!beforeURL;$("compare").setAttribute("aria-pressed",String(compare));$("beforeCompare").setAttribute("aria-pressed",String(beforeCompare));$("beforeImage").hidden=!beforeCompare;$("replaceBefore").hidden=!beforeCompare;setAdding(false);updatePointUI();request();}
+function setComparison(kind){compare=kind==="adjusted";beforeCompare=kind==="before"&&!!beforeURL;$("compare").setAttribute("aria-pressed",String(compare));$("beforeCompare").setAttribute("aria-pressed",String(beforeCompare));if(beforeCompare&&beforeURL&&$("beforeImage").getAttribute("src")!==beforeURL)$("beforeImage").src=beforeURL;$("beforeImage").hidden=!beforeCompare;$("replaceBefore").hidden=!beforeCompare;setAdding(false);updatePointUI();request();}
 function change(){if(compare||beforeCompare)setComparison("");request();}
 function toggle(l){if(l.level>0){l.last=l.level;l.level=0;}else l.level=l.last||100;change();}
 function selectLight(i,go=true){const wasPoint=selectedPoint>=0;selectedLight=i;selectedPoint=-1;if(go)selectTab("lights");if(wasPoint)updatePointUI();syncLights();request();}
@@ -180,7 +180,7 @@ $("markers").onclick=()=>{showMarkers=!showMarkers;$("markers").setAttribute("ar
 $("reset").onclick=()=>{sun.value=sky.value=100;for(const l of lights){l.level=l.last=100;l.temp=3000;}points.length=0;selectedPoint=selectedLight=-1;setComparison("");change();};
 $("save").onclick=()=>{const old=compare;if(old){compare=false;draw();}canvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="AI质感增强-灯光修复.png";a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);},"image/png");if(old){compare=true;draw();}};
 buildLightRows();buildPins();updatePointUI();
-Promise.all(sources.map(load)).then(images=>{draw=scene(images);render();$("save").disabled=false;window.__editorReady=true;}).catch(e=>{$("error").style.display="block";$("error").textContent=e.message;});
+let loadedCount=0;parent.postMessage({type:"lighting-sample-progress",loaded:0,total:sources.length},"*");Promise.all(sources.map(src=>load(src).then(img=>{loadedCount++;parent.postMessage({type:"lighting-sample-progress",loaded:loadedCount,total:sources.length},"*");return img;}))).then(images=>{draw=scene(images);render();$("save").disabled=false;window.__editorReady=true;if(beforeURL&&!$("beforeImage").getAttribute("src"))setTimeout(()=>{if(beforeURL&&!$("beforeImage").getAttribute("src"))$("beforeImage").src=beforeURL;},1200);}).catch(e=>{$("error").style.display="block";$("error").textContent=e.message;});
 </script>
 
 <script>
