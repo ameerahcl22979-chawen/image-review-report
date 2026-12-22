@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>灯光互动demo</title>
+<style>
+html,body,#stage{margin:0;width:100%;height:100%;overflow:hidden;background:#1c1e22;color:#e9ebef}
+iframe{border:0;width:100%;height:100%;display:block;background:#1c1e22}
+iframe[hidden]{display:none!important}
+#loading{position:absolute;inset:0;z-index:5;background:#1c1e22;display:grid;place-items:center;font:14px "Microsoft YaHei UI",sans-serif;color:#aeb7c5}
+#loading[hidden]{display:none!important}
+.loading-card{display:flex;align-items:center;gap:12px}.spinner{width:19px;height:19px;border:2px solid #4b5360;border-top-color:#91b8ff;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spinner{animation:none;border-color:#91b8ff}}
+</style></head><body><main id="stage"><div id="loading"><span class="loading-card"><i class="spinner"></i>正在加载样本…</span></div></main>
+
+
+<script>
+const stage=document.getElementById("stage"),loading=document.getElementById("loading");
+const frames=[null,null],ready=[false,false];let current=-1;
+function showCase(i){
+ if(!Number.isInteger(i)||i<0||i>=frames.length||current===i)return;
+ current=i;
+ if(!frames[i]){
+   const frame=document.createElement("iframe");frame.title=i===0?"样本01 落地灯客厅":"样本02 皮沙发客厅";
+   // Each sample stays alive after its first visit, so user edits are preserved.
+   frames[i]=frame;stage.append(frame);
+   frame.src="scene-"+String(i+1).padStart(2,"0")+".html";
+ }
+ for(let j=0;j<frames.length;j++)if(frames[j])frames[j].hidden=j!==i;
+ loading.hidden=ready[i];
+}
+window.addEventListener("message",event=>{
+ const i=frames.findIndex(frame=>frame&&frame.contentWindow===event.source);
+ if(i<0||!event.data||typeof event.data!=="object")return;
+ if(event.data.type==="lighting-sample-ready"){ready[i]=true;if(i===current)loading.hidden=true;}
+ if(event.data.type==="lighting-sample-switch"&&i===current)showCase(event.data.index);
+});
+showCase(0);
+</script></body></html>
